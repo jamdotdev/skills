@@ -107,8 +107,13 @@ const pictureEnd = (path) => {
   const whole = parseFloat(stream.start_time) - start + parseFloat(stream.duration);
   if (Number.isFinite(whole)) return whole;
   const [num, den] = String(stream.avg_frame_rate).split("/").map(Number), frame = den && num ? den / num : 0;
-  const packets = run(FFPROBE, ["-v", "error", "-select_streams", "v:0", "-show_entries", "packet=pts_time,duration_time", "-of", "csv=p=0", path]).stdout.trim().split("\n");
-  return Math.max(...packets.map((p) => { const [pts, dur] = p.split(",").map(parseFloat); return pts + (Number.isFinite(dur) ? dur : frame); })) - start;
+  // A long take lists far more packets than spawnSync's 1 MiB default buffer holds; blank rows carry no timestamp.
+  const packets = run(FFPROBE, ["-v", "error", "-select_streams", "v:0", "-show_entries", "packet=pts_time,duration_time", "-of", "csv=p=0", path],
+                      { maxBuffer: 1 << 30 }).stdout.split("\n");
+  return packets.reduce((last, p) => {
+    const [pts, dur] = p.split(",").map(parseFloat);
+    return Number.isFinite(pts) ? Math.max(last, pts + (Number.isFinite(dur) ? dur : frame)) : last;
+  }, -Infinity) - start;
 };
 const round = (x) => Math.round(x * 1000) / 1000;
 
