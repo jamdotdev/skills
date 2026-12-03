@@ -99,6 +99,17 @@ if (process.env.VOICEOVER_TTS) {
 console.error(`voice: ${engine[0]}`);
 
 const seconds = (path) => parseFloat(run(FFPROBE, ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", path]).stdout);
+// Where the picture ends on the file's timeline, which the audio can start before or run past.
+// A WebM written as it records has no duration in its header, so its packets are read to the last frame.
+const pictureEnd = (path) => {
+  const probe = JSON.parse(run(FFPROBE, ["-v", "error", "-select_streams", "v:0", "-show_entries", "stream=start_time,duration,avg_frame_rate:format=start_time", "-of", "json", path]).stdout);
+  const stream = probe.streams?.[0] ?? {}, start = parseFloat(probe.format?.start_time) || 0;
+  const whole = parseFloat(stream.start_time) - start + parseFloat(stream.duration);
+  if (Number.isFinite(whole)) return whole;
+  const [num, den] = String(stream.avg_frame_rate).split("/").map(Number), frame = den && num ? den / num : 0;
+  const packets = run(FFPROBE, ["-v", "error", "-select_streams", "v:0", "-show_entries", "packet=pts_time,duration_time", "-of", "csv=p=0", path]).stdout.trim().split("\n");
+  return Math.max(...packets.map((p) => { const [pts, dur] = p.split(",").map(parseFloat); return pts + (Number.isFinite(dur) ? dur : frame); })) - start;
+};
 const round = (x) => Math.round(x * 1000) / 1000;
 
 // The cache key is Python's json.dumps of [engine, line], so lines voiced by the earlier Python script are reused.
@@ -137,7 +148,8 @@ const ts = (s) => `${String(Math.floor(s / 3600)).padStart(2, "0")}:${String(Mat
 writeFileSync(join(out, "voiceover.vtt"), "WEBVTT\n\n" + lines.map((l) => `${ts(l.at)} --> ${ts(l.at + l.seconds)}\n${l.say}\n\n`).join(""));
 
 if (video) {
-  const end = lines.at(-1).at + lines.at(-1).seconds, length = seconds(video);
+  const end = lines.at(-1).at + lines.at(-1).seconds, length = pictureEnd(video);
+  if (!Number.isFinite(length)) die(`ffprobe reports no duration for ${video}`);
   if (end > length) console.error(`the narration runs ${(end - length).toFixed(1)} s past the video's end and is cut there`);
   const narration = join(out, "narration.wav");
   const delays = lines.map((l, i) => `[${i}:a]aresample=48000,adelay=${Math.floor(l.at * 1000)}:all=1[a${i}]`);
@@ -156,16 +168,9 @@ if (video) {
     const over = parseFloat(both.split("Peak level dB:").at(-1)) + 1;
     if (over > 0) voice = voice.replace("[aout]", `,volume=${(-over).toFixed(2)}dB[aout]`);
   }
-  // -shortest never ends after apad on ffmpeg 7.0, so the mix stops where the picture ends on the file's timeline.
-  const probe = JSON.parse(run(FFPROBE, ["-v", "error", "-select_streams", "v:0", "-show_entries", "stream=start_time,duration:format=start_time", "-of", "json", video]).stdout);
-  const picture = parseFloat(probe.streams?.[0]?.start_time) - parseFloat(probe.format?.start_time) + parseFloat(probe.streams?.[0]?.duration);
-  // A WebM written as it records has no duration in its header: copying its packets finds where the picture ends.
-  const copied = () => run(FFMPEG, ["-i", video, "-map", "0:v:0", "-c", "copy", "-f", "null", "-"], { ok: true }).stderr.match(/time=(\d+):(\d+):([\d.]+)/g)?.at(-1);
-  const scanned = (t) => t ? t.slice(5).split(":").reduce((sum, part) => sum * 60 + Number(part), 0) : NaN;
-  const stopAt = Number.isFinite(picture) ? picture : Number.isFinite(length) ? length : scanned(copied());
-  if (!Number.isFinite(stopAt)) die(`ffprobe reports no duration for ${video}`);
+  // -shortest never ends after apad on ffmpeg 7.0, so the mix stops where the picture ends.
   run(FFMPEG, ["-v", "error", "-y", "-i", video, "-i", narration, "-filter_complex", voice,
-               "-map", "0:v", "-map", "[aout]", "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-t", String(stopAt),
+               "-map", "0:v", "-map", "[aout]", "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-t", String(length),
                "-movflags", "faststart", join(out, "voiced.mp4")]);
   console.log(join(out, "voiced.mp4"));
 } else {
