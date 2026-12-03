@@ -29,6 +29,9 @@ const SCALE = 3; // device pixels per CSS pixel; a real device scale, since an e
 const AGENT = tool("agent-browser");
 const AB = ["--session", "demo", "--args", `--force-device-scale-factor=${SCALE}`];
 const FFMPEG = tool("ffmpeg");
+// The take's frame list sets each image's timebase with "option", which ffmpeg reads from 5.0 on.
+const ffmpegMajor = spawnSync(FFMPEG, ["-version"], { encoding: "utf8" }).stdout?.match(/^ffmpeg version n?(\d+)\./)?.[1];
+if (ffmpegMajor && Number(ffmpegMajor) < 5) die(`ffmpeg ${ffmpegMajor} is too old to encode the take: install ffmpeg 5 or later`);
 const args = process.argv.slice(2);
 const vi = args.indexOf("--voice");
 const voiced = Object.create(null); // each line's lengths, in order: the same words can be voiced twice, at two lengths

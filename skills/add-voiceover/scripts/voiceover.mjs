@@ -157,7 +157,7 @@ if (video) {
     if (over > 0) voice = voice.replace("[aout]", `,volume=${(-over).toFixed(2)}dB[aout]`);
   }
   run(FFMPEG, ["-v", "error", "-y", "-i", video, "-i", narration, "-filter_complex", voice,
-               "-map", "0:v", "-map", "[aout]", "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-shortest",
+               "-map", "0:v", "-map", "[aout]", "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-t", String(length), // -shortest never ends after apad on ffmpeg 7.0
                "-movflags", "faststart", join(out, "voiced.mp4")]);
   console.log(join(out, "voiced.mp4"));
 } else {
