@@ -159,7 +159,10 @@ if (video) {
   // -shortest never ends after apad on ffmpeg 7.0, so the mix stops where the picture ends on the file's timeline.
   const probe = JSON.parse(run(FFPROBE, ["-v", "error", "-select_streams", "v:0", "-show_entries", "stream=start_time,duration:format=start_time", "-of", "json", video]).stdout);
   const picture = parseFloat(probe.streams?.[0]?.start_time) - parseFloat(probe.format?.start_time) + parseFloat(probe.streams?.[0]?.duration);
-  const stopAt = Number.isFinite(picture) ? picture : length;
+  // A WebM written as it records has no duration in its header: copying its packets finds where the picture ends.
+  const copied = () => run(FFMPEG, ["-i", video, "-map", "0:v:0", "-c", "copy", "-f", "null", "-"], { ok: true }).stderr.match(/time=(\d+):(\d+):([\d.]+)/g)?.at(-1);
+  const scanned = (t) => t ? t.slice(5).split(":").reduce((sum, part) => sum * 60 + Number(part), 0) : NaN;
+  const stopAt = Number.isFinite(picture) ? picture : Number.isFinite(length) ? length : scanned(copied());
   if (!Number.isFinite(stopAt)) die(`ffprobe reports no duration for ${video}`);
   run(FFMPEG, ["-v", "error", "-y", "-i", video, "-i", narration, "-filter_complex", voice,
                "-map", "0:v", "-map", "[aout]", "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-t", String(stopAt),
