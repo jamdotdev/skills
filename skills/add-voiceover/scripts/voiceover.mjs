@@ -156,11 +156,13 @@ if (video) {
     const over = parseFloat(both.split("Peak level dB:").at(-1)) + 1;
     if (over > 0) voice = voice.replace("[aout]", `,volume=${(-over).toFixed(2)}dB[aout]`);
   }
-  // -shortest never ends after apad on ffmpeg 7.0, so the mix stops at the picture's length when ffprobe knows it.
-  const picture = parseFloat(run(FFPROBE, ["-v", "error", "-select_streams", "v:0", "-show_entries", "stream=duration", "-of", "csv=p=0", video]).stdout);
-  const stop = Number.isFinite(picture) ? ["-t", String(picture)] : Number.isFinite(length) ? ["-t", String(length)] : ["-shortest"];
+  // -shortest never ends after apad on ffmpeg 7.0, so the mix stops where the picture ends on the file's timeline.
+  const probe = JSON.parse(run(FFPROBE, ["-v", "error", "-select_streams", "v:0", "-show_entries", "stream=start_time,duration:format=start_time", "-of", "json", video]).stdout);
+  const picture = parseFloat(probe.streams?.[0]?.start_time) - parseFloat(probe.format?.start_time) + parseFloat(probe.streams?.[0]?.duration);
+  const stopAt = Number.isFinite(picture) ? picture : length;
+  if (!Number.isFinite(stopAt)) die(`ffprobe reports no duration for ${video}`);
   run(FFMPEG, ["-v", "error", "-y", "-i", video, "-i", narration, "-filter_complex", voice,
-               "-map", "0:v", "-map", "[aout]", "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", ...stop,
+               "-map", "0:v", "-map", "[aout]", "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-t", String(stopAt),
                "-movflags", "faststart", join(out, "voiced.mp4")]);
   console.log(join(out, "voiced.mp4"));
 } else {
