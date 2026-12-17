@@ -1,6 +1,6 @@
 ---
 name: jam-proof
-description: "Record work you can see on screen with `jam record` and publish it as a Jam link (a shareable jam.dev recording with the console and network attached). Use when the user asks for a recorded Jam, a shareable demo, or video proof of work in a browser or desktop app. A request to verify a change or give sign-off alone does not call for recording or uploading."
+description: "Record work you can see on screen with `jam record` and publish it as a Jam link (a shareable jam.dev recording with the console and network attached). Use when the user asks for a recorded Jam, a shareable demo, or video proof of work in a browser or desktop app. When you finish or verify a change that can be seen on screen and the user did not ask for a recording, offer to record a proof Jam and wait for a yes before recording or uploading."
 ---
 
 # jam-proof
@@ -10,8 +10,10 @@ hand the link back. Prefer a headless browser to a window, and a window to
 somebody's whole screen.
 
 Create the Jam when the user asks for a recording to be shared through Jam.
-If the user only wants a local video, keep it local. Posting to a PR, ticket,
-or existing Jam requires a request to publish there.
+When you finish or verify a change that can be seen on screen and the user did
+not ask for a recording, offer to record a proof Jam and wait for a yes before
+recording or uploading. If the user only wants a local video, keep it local.
+Posting to a PR, ticket, or existing Jam requires a request to publish there.
 Skip recording when there is nothing to show on screen, and say so.
 
 ## Set up the CLI
