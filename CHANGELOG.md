@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `jam-proof` tells the agent to offer to record a proof Jam when it finishes or verifies a visible change without being asked, and to wait for a yes before recording or uploading.
 - `record-demo` needs ffmpeg 5 or later and stops with that message on an older one, instead of failing to encode the take after recording it. It also says how to keep a sign-in that lives in a session cookie, which `AGENT_BROWSER_PROFILE` does not keep.
 - `add-voiceover` no longer hangs on ffmpeg 7.0 when it lays the voice under a video: the mix stops at the video's length instead of using `-shortest`.
 - `jam-proof` says its single-browser screencast applies to one `--cdp`; several `--cdp` follow "Record two signed-in users in one Jam".
