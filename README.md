@@ -136,6 +136,26 @@ Run `/mcp auth Jam` once to sign in. To test a checkout, run `gemini extensions 
 
 </details>
 
+<details>
+<summary><strong>Agent Foundation (a13n)</strong> — Jam MCP only</summary>
+
+Jam is listed as a built-in remote MCP preset in [Agent Foundation (`a13n`)](https://a13n.dev/integrations/#jam). This connects Jam MCP only (without installing the bundled skills). In **Harness UI**, save the following YAML configuration and complete OAuth sign-in:
+
+```yaml
+schema_version: "2"
+kind: mcp_server
+id: mcp-jam
+name: Jam
+transport:
+  url: https://mcp.jam.dev/mcp
+  oauth:
+    registration: dcr
+```
+
+In **Service Console**, add `https://mcp.jam.dev/mcp` as a remote HTTP MCP server with OAuth.
+
+</details>
+
 Sign-in, tokens, what Jam MCP can do, and permissions: [docs/plugin.md](./docs/plugin.md).
 
 ## Contribute
